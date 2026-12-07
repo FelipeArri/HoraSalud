@@ -1,0 +1,65 @@
+# HoraSalud · Los 3 contenedores que forman el sistema en el servidor
+#
+#   Internet ──443/80──> caddy (HTTPS) ──8000──> web (Django + Waitress) ──3306──> db (MariaDB)
+#
+# Solo Caddy queda expuesto a Internet. La app y la base viven en una red interna de Docker.
+# Los valores ${...} se leen del archivo .env que está junto a este archivo.
+
+services:
+
+  # Base de datos MariaDB (el mismo motor de XAMPP): horasalud_db y fonasa_simulado
+  db:
+    image: mariadb:10.11
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${DB_NAME}
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      FONASA_DB_NAME: ${FONASA_DB_NAME:-fonasa_simulado}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - datos_mariadb:/var/lib/mysql                     # los datos sobreviven si el contenedor se reinicia
+      - ./docker/mariadb:/docker-entrypoint-initdb.d:ro  # crea fonasa_simulado la primera vez
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # La aplicación HoraSalud (imagen construida con el Dockerfile)
+  web:
+    build: .
+    restart: always
+    env_file: .env
+    environment:
+      DB_HOST: db                    # nombre del contenedor de la base, no 127.0.0.1
+      DB_PORT: "3306"
+      DJANGO_DEBUG: "False"          # en el servidor siempre modo producción
+      HORASALUD_PROXY_CONFIABLE: "*" # solo Caddy puede llegar a este contenedor (no publica puertos)
+    depends_on:
+      db:
+        condition: service_healthy   # espera a que MariaDB esté lista
+    expose:
+      - "8000"                       # visible solo dentro de la red de Docker
+
+  # Caddy: recibe HTTPS en el 443, saca el certificado gratis (Let's Encrypt) y se lo pasa a web
+  caddy:
+    image: caddy:2
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      HORASALUD_DOMINIO_PUBLICO: ${HORASALUD_DOMINIO_PUBLICO}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - datos_caddy:/data            # guarda el certificado para no pedirlo de nuevo
+      - config_caddy:/config
+    depends_on:
+      - web
+
+volumes:
+  datos_mariadb:
+  datos_caddy:
+  config_caddy:

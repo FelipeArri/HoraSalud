@@ -1,0 +1,8 @@
+# HoraSalud · Caddy (proxy inverso con HTTPS automático)
+# El dominio viene del .env (HORASALUD_DOMINIO_PUBLICO), por ejemplo 54-12-34-56.sslip.io
+# Caddy pide solo el certificado a Let's Encrypt (gratis) y lo renueva antes de que venza.
+
+{$HORASALUD_DOMINIO_PUBLICO} {
+	encode gzip
+	reverse_proxy web:8000
+}
