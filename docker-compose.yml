@@ -56,6 +56,7 @@ services:
       - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - datos_caddy:/data            # guarda el certificado para no pedirlo de nuevo
       - config_caddy:/config
+      - registros_caddy:/var/log/caddy # registro de accesos en JSON (no estructurado), persiste
     depends_on:
       - web
 
@@ -63,3 +64,4 @@ volumes:
   datos_mariadb:
   datos_caddy:
   config_caddy:
+  registros_caddy:

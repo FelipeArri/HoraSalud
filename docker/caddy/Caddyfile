@@ -5,4 +5,17 @@
 {$HORASALUD_DOMINIO_PUBLICO} {
 	encode gzip
 	reverse_proxy web:8000
+
+	# Registro de accesos en JSON (dato semiestructurado): una línea JSON por visita con
+	# fecha, método, ruta, código de respuesta y duración. Sirve para monitorear el servicio.
+	# Caddy oculta por defecto cookies y cabeceras de autorización. Se rota a los 10 MB y
+	# se borra a los 30 días (minimización de datos).
+	log {
+		output file /var/log/caddy/accesos.json {
+			roll_size 10MiB
+			roll_keep 5
+			roll_keep_for 720h
+		}
+		format json
+	}
 }
