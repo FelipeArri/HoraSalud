@@ -20,6 +20,13 @@ from .models import Especialidad, Hora
 Accion = RegistroAuditoria.Accion
 
 
+
+def bloque_con_margen(bloques):
+    """Primer bloque que empieza en mas de 3 h: asi la prueba no depende de la hora en que se corre
+    (RN-04 no deja cancelar con menos de 2 h)."""
+    limite = timezone.localtime() + timedelta(hours=3)
+    return next(b for b in bloques if servicios.inicio_bloque(b) > limite)
+
 class Base(TestCase):
     databases = {'default', 'fonasa'}
 
@@ -81,7 +88,7 @@ class AuditoriaHorasTests(Base):
     def setUp(self):
         super().setUp()
         self.client.force_login(self.paciente.usuario)
-        self.bloque = servicios.bloques_reservables(self.especialidad, self.paciente)[0]
+        self.bloque = bloque_con_margen(servicios.bloques_reservables(self.especialidad, self.paciente))
 
     def reservar_por_la_app(self):
         self.client.post(reverse('pedir_confirmar', args=[self.bloque.pk]))
