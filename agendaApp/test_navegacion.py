@@ -14,6 +14,13 @@ from . import servicios
 from .models import BloqueHorario, Especialidad, Hora
 
 
+
+def bloque_con_margen(bloques):
+    """Primer bloque que empieza en mas de 3 h: asi la prueba no depende de la hora en que se corre
+    (RN-04 no deja cancelar con menos de 2 h)."""
+    limite = timezone.localtime() + timedelta(hours=3)
+    return next(b for b in bloques if servicios.inicio_bloque(b) > limite)
+
 class ReservaTests(TestCase):
     databases = {'default', 'fonasa'}  # tambien consulta el padron FONASA simulado
 
@@ -24,11 +31,12 @@ class ReservaTests(TestCase):
         Hora.objects.filter(paciente__in=[self.paciente, self.otro]).delete()
         self.client.force_login(self.paciente.usuario)
         self.especialidad = Especialidad.objects.get(nombre='Medicina General')
-        self.bloque = servicios.bloques_reservables(self.especialidad)[0]
+        self.bloque = bloque_con_margen(servicios.bloques_reservables(self.especialidad))
 
     def test_flujo_completo_de_reserva_en_tres_pasos(self):
         self.assertContains(self.client.get(reverse('pedir_especialidad')), 'Medicina General')
-        self.assertContains(self.client.get(reverse('pedir_bloque', args=[self.especialidad.pk])),
+        self.assertContains(self.client.get(reverse('pedir_bloque', args=[self.especialidad.pk]),
+                                            {'dia': self.bloque.agenda.fecha.isoformat()}),
                             f'{self.bloque.hora_inicio:%H:%M}')
         respuesta = self.client.post(reverse('pedir_confirmar', args=[self.bloque.pk]))
         hora = Hora.objects.get(paciente=self.paciente)
