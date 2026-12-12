@@ -1,0 +1,21 @@
+# Lo que NO se copia dentro de la imagen de Docker
+
+# Secretos: el .env se entrega al contenedor al arrancar, nunca dentro de la imagen
+.env
+
+# Entorno virtual de Windows: el contenedor instala sus propias dependencias
+venv/
+.venv/
+
+# Git, cachés y archivos generados
+.git/
+__pycache__/
+*.pyc
+*.log
+staticfiles/
+media/
+reportes/
+
+# Bases SQLite de pruebas locales
+db_pruebas.sqlite3
+db_pruebas_fonasa.sqlite3
